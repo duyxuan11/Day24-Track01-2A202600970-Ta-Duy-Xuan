@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 24 — AI Risk: Media & Social</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0f0f1a;
+    color: #e8e8f0;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── Slide container ── */
+  .deck { width: 100vw; height: 100vh; position: relative; }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 48px 64px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .4s ease;
+  }
+  .slide.active { opacity: 1; pointer-events: all; }
+
+  /* ── Nav ── */
+  .nav {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 12px; align-items: center; z-index: 99;
+  }
+  .nav button {
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
+    color: #fff; padding: 8px 22px; border-radius: 999px;
+    cursor: pointer; font-size: 14px; transition: background .2s;
+  }
+  .nav button:hover { background: rgba(255,255,255,.25); }
+  .nav button:disabled { opacity: .3; cursor: default; }
+  #counter { font-size: 13px; color: rgba(255,255,255,.5); min-width: 52px; text-align: center; }
+
+  /* ── Typography ── */
+  .tag {
+    font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+    padding: 4px 14px; border-radius: 999px; margin-bottom: 24px;
+  }
+  h1 { font-size: clamp(28px, 4vw, 52px); font-weight: 700; line-height: 1.15; text-align: center; }
+  h2 { font-size: clamp(20px, 2.8vw, 36px); font-weight: 600; margin-bottom: 28px; text-align: center; }
+  h3 { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+  p  { font-size: 16px; line-height: 1.7; color: rgba(255,255,255,.75); }
+  small { font-size: 13px; color: rgba(255,255,255,.45); }
+
+  .accent { color: #7c6af7; }
+  .red    { color: #f87171; }
+  .amber  { color: #fbbf24; }
+  .green  { color: #34d399; }
+  .sky    { color: #38bdf8; }
+
+  /* ── Cards ── */
+  .cards { display: flex; gap: 20px; width: 100%; max-width: 1100px; }
+  .card {
+    flex: 1; background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 16px; padding: 24px;
+  }
+  .card.hi { border-color: rgba(124,106,247,.5); background: rgba(124,106,247,.08); }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; max-width: 1000px; }
+  th { text-align: left; padding: 10px 14px; color: rgba(255,255,255,.45);
+       font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+       border-bottom: 1px solid rgba(255,255,255,.1); }
+  td { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.03); }
+
+  /* ── Badge ── */
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 600;
+    padding: 2px 10px; border-radius: 999px;
+  }
+  .badge.critical { background: rgba(248,113,113,.2); color: #f87171; border: 1px solid rgba(248,113,113,.4); }
+  .badge.high     { background: rgba(251,191,36,.15); color: #fbbf24; border: 1px solid rgba(251,191,36,.35); }
+  .badge.medium   { background: rgba(56,189,248,.12); color: #38bdf8; border: 1px solid rgba(56,189,248,.3); }
+
+  /* ── Harm row ── */
+  .harm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1000px; width: 100%; }
+  .hbox { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 18px; }
+  .hbox .label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: rgba(255,255,255,.4); margin-bottom: 6px; }
+  .hbox .val { font-size: 20px; font-weight: 700; }
+
+  /* ── Timeline ── */
+  .timeline { display: flex; flex-direction: column; gap: 18px; max-width: 680px; width: 100%; }
+  .titem { display: flex; gap: 16px; align-items: flex-start; }
+  .tdot { width: 10px; height: 10px; border-radius: 50%; background: #7c6af7; margin-top: 6px; flex-shrink: 0; }
+  .tline-wrap { display: flex; flex-direction: column; gap: 2px; }
+
+  /* ── Big stat ── */
+  .stat-row { display: flex; gap: 32px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  .stat { text-align: center; }
+  .stat .num { font-size: clamp(36px, 5vw, 64px); font-weight: 800; line-height: 1; }
+  .stat .lbl { font-size: 13px; color: rgba(255,255,255,.5); margin-top: 6px; }
+
+  /* ── Cover ── */
+  #s0 { background: radial-gradient(ellipse at 60% 40%, rgba(124,106,247,.25) 0%, transparent 65%),
+                     radial-gradient(ellipse at 20% 80%, rgba(56,189,248,.1) 0%, transparent 55%),
+                     #0f0f1a; }
+  #s0 h1 { max-width: 820px; }
+  #s0 .sub { font-size: 17px; color: rgba(255,255,255,.5); margin-top: 18px; text-align: center; }
+
+  /* ── Pattern slide ── */
+  .pattern-list { display: flex; flex-direction: column; gap: 18px; max-width: 860px; width: 100%; }
+  .pitem { display: flex; gap: 18px; align-items: flex-start;
+           background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09);
+           border-radius: 14px; padding: 20px; }
+  .pnum { font-size: 28px; font-weight: 800; color: #7c6af7; line-height: 1; flex-shrink: 0; width: 36px; }
+  .ptext h3 { font-size: 16px; margin-bottom: 4px; }
+  .ptext p  { font-size: 14px; }
+
+  /* ── Takeaway ── */
+  #s_end { background: radial-gradient(ellipse at 50% 50%, rgba(124,106,247,.2) 0%, transparent 70%), #0f0f1a; }
+</style>
+</head>
+<body>
+
+<div class="deck">
+
+  <!-- 0. Cover -->
+  <div class="slide active" id="s0">
+    <div class="tag">Day 24 · Track 1 · Lab</div>
+    <h1>AI Risk trong ngành<br><span class="accent">Media / News / Social / Political</span></h1>
+    <p class="sub">Tạ Duy Xuân &nbsp;·&nbsp; 2A202600970 &nbsp;·&nbsp; 3 case study · Harm Map Analysis</p>
+  </div>
+
+  <!-- 1. Industry Risk Snapshot -->
+  <div class="slide" id="s1">
+    <div class="tag">Bước 1 — Industry Risk Snapshot</div>
+    <h2>Ngành này rủi ro ở mức nào?</h2>
+    <table>
+      <tr><th>Câu hỏi</th><th>Mức</th><th>Lý do ngắn</th></tr>
+      <tr><td>AI sai → gây hại thể chất?</td><td><span class="badge medium">Medium</span></td><td>Gián tiếp — kích động bạo lực qua nội dung lan truyền</td></tr>
+      <tr><td>Ảnh hưởng quyết định hệ trọng?</td><td><span class="badge critical">Critical</span></td><td>Định hướng thông tin cho hàng tỷ người trước bầu cử</td></tr>
+      <tr><td>Dữ liệu nhạy cảm?</td><td><span class="badge high">High</span></td><td>Behavioral data, political preference — nhạy cảm theo GDPR</td></tr>
+      <tr><td>Hậu quả khó đảo ngược?</td><td><span class="badge high">High</span></td><td>Kết quả bầu cử, radicalization — không sửa lại được</td></tr>
+      <tr><td>Blast radius nếu triển khai rộng?</td><td><span class="badge critical">Critical</span></td><td>TikTok 1B+, Meta 3B+ người dùng</td></tr>
+      <tr><td>Cần human review?</td><td><span class="badge high">High</span></td><td>Fact-checking, content moderation không thể fully AI</td></tr>
+      <tr><td><strong>Risk profile tổng thể</strong></td><td><span class="badge critical">Critical</span></td><td>Blast radius × frequency × hậu quả khó đảo ngược</td></tr>
+    </table>
+  </div>
+
+  <!-- 2. Case overview -->
+  <div class="slide" id="s2">
+    <div class="tag">3 Case Study</div>
+    <h2>Tổng quan 3 case</h2>
+    <table>
+      <tr><th>#</th><th>Tên case</th><th>AI làm gì</th><th>Số liệu chính</th><th>Nguồn</th></tr>
+      <tr>
+        <td><span class="accent">01</span></td>
+        <td><strong>Biden Deepfake Robocall</strong><br><small>Jan 2024</small></td>
+        <td>Voice cloning giả giọng Biden</td>
+        <td>11 bang ra luật; FEC ban quy định mới</td>
+        <td><small>PBS · Federal Register · NBC</small></td>
+      </tr>
+      <tr>
+        <td><span class="accent">02</span></td>
+        <td><strong>TikTok Algorithm Bias</strong><br><small>Bầu cử 2024</small></td>
+        <td>Recommendation AI phân phối nội dung chính trị</td>
+        <td>323 audit experiments · 51,680 video</td>
+        <td><small>Nature 2025 · Harvard KSG</small></td>
+      </tr>
+      <tr>
+        <td><span class="accent">03</span></td>
+        <td><strong>Meta Moderation Failure</strong><br><small>2023–2024</small></td>
+        <td>AI auto-moderation + fact-checking</td>
+        <td>45% thu nhập ngành fact-check bị cắt</td>
+        <td><small>Poynter · Time · TechXplore</small></td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- 3. Case 01 — Brief -->
+  <div class="slide" id="s3">
+    <div class="tag">Case 01</div>
+    <h2>Biden Deepfake Robocall<br><small style="font-size:18px;color:rgba(255,255,255,.4)">New Hampshire Primary · January 2024</small></h2>
+    <div class="cards">
+      <div class="card">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">AI dùng để làm gì</div>
+        <p>AI <strong>voice synthesis</strong> clone giọng Tổng thống Biden để tạo robocall tự động gửi đến cử tri</p>
+      </div>
+      <div class="card">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">Chuyện gì xảy ra</div>
+        <p>Hàng nghìn cử tri New Hampshire nhận cuộc gọi giả giọng Biden, kêu gọi <strong>không đi bỏ phiếu</strong> sơ bộ — lần đầu tiên deepfake audio xuất hiện trong bầu cử quốc gia Mỹ</p>
+      </div>
+      <div class="card hi">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">Số liệu chính</div>
+        <p class="red" style="font-size:22px;font-weight:800;margin-bottom:8px">11 bang</p>
+        <p>ban hành luật điều chỉnh AI deepfake chính trị. FEC biểu quyết <strong>5–1</strong> ban Interpretive Rule mới. Thêm 28 bang đang xem xét.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Case 01 — Harm Map -->
+  <div class="slide" id="s4">
+    <div class="tag">Case 01 · Harm Map</div>
+    <h2>Phân tích rủi ro — Biden Deepfake</h2>
+    <table style="max-width:960px">
+      <tr><th>Failure mode</th><th>Layer</th><th>Harm</th><th>Harm lens</th><th>Severity</th><th>Scale</th><th>Prob.</th><th>Freq.</th></tr>
+      <tr>
+        <td>Misuse / jailbreak</td>
+        <td>Safety</td>
+        <td>Voter suppression — cử tri không đi bỏ phiếu do bị lừa</td>
+        <td>Misinformation<br>Dignity loss</td>
+        <td><span class="badge critical">Critical</span></td>
+        <td><span class="badge medium">Medium</span></td>
+        <td><span class="badge medium">Medium</span></td>
+        <td><span class="badge medium">Low→↑</span></td>
+      </tr>
+      <tr>
+        <td>Misuse / jailbreak</td>
+        <td>UX</td>
+        <td>Erosion of trust — mọi người bắt đầu nghi ngờ audio thật</td>
+        <td>Public trust loss</td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge medium">Medium</span></td>
+      </tr>
+    </table>
+    <div style="margin-top:20px;padding:16px 24px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.3);border-radius:12px;max-width:960px;width:100%">
+      <p><span class="red">⚡ Key insight:</span> Đây là "low frequency, high impact" case — không xảy ra thường xuyên nhưng election outcome <strong>không thể đảo ngược</strong>. Severity Critical vì precedent pháp lý và tâm lý.</p>
+    </div>
+  </div>
+
+  <!-- 5. Case 02 — Brief -->
+  <div class="slide" id="s5">
+    <div class="tag">Case 02</div>
+    <h2>TikTok Political Algorithm Bias<br><small style="font-size:18px;color:rgba(255,255,255,.4)">U.S. Presidential Election · 2024</small></h2>
+    <div class="cards">
+      <div class="card">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">AI dùng để làm gì</div>
+        <p><strong>ML recommendation algorithm</strong> (For You Page) quyết định nội dung chính trị nào được hiển thị trong feed người dùng</p>
+      </div>
+      <div class="card">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">Chuyện gì xảy ra</div>
+        <p>Algorithm <strong>ưu tiên nội dung thân Cộng hòa</strong> hơn một cách có hệ thống. Tài khoản thân Dân chủ bị expose nhiều nội dung đối lập hơn. Nội dung toxic (immigration, election fraud) được khuếch đại vì engagement cao.</p>
+      </div>
+      <div class="card hi">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">Số liệu — Nature 2025</div>
+        <div class="stat-row" style="margin-top:8px;gap:16px">
+          <div class="stat"><div class="num sky">323</div><div class="lbl">audit experiments</div></div>
+          <div class="stat"><div class="num sky">51K+</div><div class="lbl">video phân tích</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Case 02 — Harm Map -->
+  <div class="slide" id="s6">
+    <div class="tag">Case 02 · Harm Map</div>
+    <h2>Phân tích rủi ro — TikTok Bias</h2>
+    <table style="max-width:960px">
+      <tr><th>Failure mode</th><th>Layer</th><th>Harm</th><th>Harm lens</th><th>Severity</th><th>Scale</th><th>Prob.</th><th>Freq.</th></tr>
+      <tr>
+        <td>Bias / fairness</td>
+        <td>Model</td>
+        <td>Bất đối xứng thông tin chính trị — hai đảng sống trong "reality" khác nhau</td>
+        <td>Misinformation<br>Opportunity loss</td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge critical">Critical</span></td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge high">High</span></td>
+      </tr>
+      <tr>
+        <td>Bias / fairness</td>
+        <td>Model</td>
+        <td>Khuếch đại nội dung toxic vì engagement cao → radicalization pathway</td>
+        <td>Misinformation<br>Social harm</td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge critical">Critical</span></td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge high">High</span></td>
+      </tr>
+    </table>
+    <div style="margin-top:20px;padding:16px 24px;background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.25);border-radius:12px;max-width:960px;width:100%">
+      <p><span class="sky">⚡ Key insight:</span> Đây là lỗi <strong>objective function</strong>, không phải bug kỹ thuật. Khi AI tối ưu engagement, nội dung độc hại luôn thắng vì chúng gây phản ứng mạnh hơn. Cần thêm electoral fairness constraint vào loss function.</p>
+    </div>
+  </div>
+
+  <!-- 7. Case 03 — Brief -->
+  <div class="slide" id="s7">
+    <div class="tag">Case 03</div>
+    <h2>Meta Content Moderation Failure<br><small style="font-size:18px;color:rgba(255,255,255,.4)">Facebook & Instagram · 2023–2024</small></h2>
+    <div class="cards">
+      <div class="card">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">AI dùng để làm gì</div>
+        <p><strong>AI auto-moderation</strong> tự động phát hiện và gắn cờ nội dung vi phạm; phối hợp với fact-checking partners để label misinformation</p>
+      </div>
+      <div class="card">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">Chuyện gì xảy ra</div>
+        <p>Meta <strong>cắt toàn bộ fact-checking partnerships</strong>, chuyển sang crowdsourcing. Nghiên cứu độc lập (3/2024) xác nhận AI moderation không đủ: tài khoản far-right và anti-vax vẫn tăng engagement sau thay đổi chính sách.</p>
+      </div>
+      <div class="card hi">
+        <div class="label" style="font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);margin-bottom:8px">Số liệu chính</div>
+        <p class="red" style="font-size:28px;font-weight:800;margin-bottom:8px">45%</p>
+        <p>tổng thu nhập của <strong>toàn bộ ngành fact-checking thế giới</strong> đến từ Meta (2023) — bị cắt hoàn toàn</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Case 03 — Harm Map -->
+  <div class="slide" id="s8">
+    <div class="tag">Case 03 · Harm Map</div>
+    <h2>Phân tích rủi ro — Meta Moderation</h2>
+    <table style="max-width:960px">
+      <tr><th>Failure mode</th><th>Layer</th><th>Harm</th><th>Harm lens</th><th>Severity</th><th>Scale</th><th>Prob.</th><th>Freq.</th></tr>
+      <tr>
+        <td>Escalation failure</td>
+        <td>Safety</td>
+        <td>Misinformation tiếp tục lan — AI detect nhưng action không đủ mạnh</td>
+        <td>Misinformation<br>Public trust loss</td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge critical">Critical</span></td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge high">High</span></td>
+      </tr>
+      <tr>
+        <td>Escalation failure</td>
+        <td>Safety</td>
+        <td>Cắt fact-checkers → hệ sinh thái kiểm tra thông tin toàn cầu suy yếu</td>
+        <td>Opportunity loss<br>Misinformation</td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge critical">Critical</span></td>
+        <td><span class="badge high">High</span></td>
+        <td><span class="badge high">High</span></td>
+      </tr>
+    </table>
+    <div style="margin-top:20px;padding:16px 24px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);border-radius:12px;max-width:960px;width:100%">
+      <p><span class="amber">⚡ Key insight:</span> <strong>AI không thể thay thế human oversight</strong> trong không gian chính trị. Khi Meta loại bỏ fact-checkers, không có gì bù đắp được — đây là structural failure, không phải lỗi kỹ thuật.</p>
+    </div>
+  </div>
+
+  <!-- 9. Pattern -->
+  <div class="slide" id="s9">
+    <div class="tag">Pattern rủi ro của ngành</div>
+    <h2>3 Pattern lặp lại trong cả 3 case</h2>
+    <div class="pattern-list">
+      <div class="pitem">
+        <div class="pnum">1</div>
+        <div class="ptext">
+          <h3>Engagement = Revenue = Amplification of Harm</h3>
+          <p>Khi AI tối ưu engagement, nội dung cực đoan và toxic luôn thắng vì chúng gây phản ứng mạnh hơn. Đây là lỗi <strong>objective function</strong>, không phải bug kỹ thuật. TikTok và Meta đều mắc lỗi này.</p>
+        </div>
+      </div>
+      <div class="pitem">
+        <div class="pnum">2</div>
+        <div class="ptext">
+          <h3>AI không thể thay thế human oversight trong không gian chính trị</h3>
+          <p>Meta cắt fact-checkers → AI moderation không đủ. Biden deepfake → AI voice tools thiếu guardrails. Không gian chính trị cần human-in-the-loop không thể loại bỏ.</p>
+        </div>
+      </div>
+      <div class="pitem">
+        <div class="pnum">3</div>
+        <div class="ptext">
+          <h3>Blast radius là vũ khí hai chiều</h3>
+          <p>Platform 3B người dùng = impact lớn khi đúng, nhưng = damage lớn khi sai. Một lỗi algorithm deploy toàn cầu có thể định hướng thông tin cho hàng trăm triệu cử tri trong 1 chu kỳ bầu cử.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10. Nếu là team sản phẩm -->
+  <div class="slide" id="s10">
+    <div class="tag">Nếu là team sản phẩm</div>
+    <h2>Sửa gì trước?</h2>
+    <table style="max-width:900px">
+      <tr><th>Priority</th><th>Action</th><th>Giải quyết case</th></tr>
+      <tr>
+        <td><span class="badge critical">P0</span></td>
+        <td>Thêm <strong>electoral fairness constraint</strong> vào objective function recommendation model trong giai đoạn bầu cử</td>
+        <td>TikTok bias</td>
+      </tr>
+      <tr>
+        <td><span class="badge critical">P0</span></td>
+        <td><strong>Hard guardrail</strong>: không cho phép voice cloning giọng chính trị gia / quan chức đương nhiệm</td>
+        <td>Biden deepfake</td>
+      </tr>
+      <tr>
+        <td><span class="badge high">P1</span></td>
+        <td>Duy trì <strong>human fact-checking</strong> cho nội dung chính trị — AI không thể thay thế</td>
+        <td>Meta moderation</td>
+      </tr>
+      <tr>
+        <td><span class="badge high">P1</span></td>
+        <td>Bắt buộc <strong>watermark / disclosure</strong> kỹ thuật số cho mọi AI-generated political content</td>
+        <td>Biden deepfake</td>
+      </tr>
+      <tr>
+        <td><span class="badge medium">P2</span></td>
+        <td>Publish <strong>transparency report</strong> định kỳ về political content distribution</td>
+        <td>TikTok bias, Meta</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- 11. End -->
+  <div class="slide" id="s_end">
+    <div class="tag">Kết luận</div>
+    <h1>Media / Social AI có <span class="red">blast radius</span><br>lớn nhất trong tất cả các ngành</h1>
+    <p style="margin-top:24px;font-size:18px;text-align:center;max-width:680px">
+      Harm không phải thể chất — nhưng là <strong>epistemological</strong>: AI định hình những gì hàng tỷ người tin là sự thật, từ đó ảnh hưởng đến bầu cử, sức khỏe cộng đồng, và kết cấu xã hội.
+    </p>
+    <div style="margin-top:40px;display:flex;gap:40px">
+      <div style="text-align:center"><div style="font-size:48px;font-weight:800;color:#f87171">3B+</div><div style="font-size:13px;color:rgba(255,255,255,.45);margin-top:4px">người dùng bị ảnh hưởng</div></div>
+      <div style="text-align:center"><div style="font-size:48px;font-weight:800;color:#fbbf24">24/7</div><div style="font-size:13px;color:rgba(255,255,255,.45);margin-top:4px">algorithm chạy liên tục</div></div>
+      <div style="text-align:center"><div style="font-size:48px;font-weight:800;color:#34d399">∞</div><div style="font-size:13px;color:rgba(255,255,255,.45);margin-top:4px">kết quả bầu cử không sửa lại được</div></div>
+    </div>
+  </div>
+
+</div><!-- /deck -->
+
+<!-- Nav -->
+<div class="nav">
+  <button id="prev" disabled>← Trước</button>
+  <span id="counter">1 / 12</span>
+  <button id="next">Sau →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  let cur = 0;
+
+  function go(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(n, slides.length - 1));
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = `${cur + 1} / ${slides.length}`;
+    document.getElementById('prev').disabled = cur === 0;
+    document.getElementById('next').disabled = cur === slides.length - 1;
+  }
+
+  document.getElementById('prev').onclick = () => go(cur - 1);
+  document.getElementById('next').onclick = () => go(cur + 1);
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); go(cur + 1); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')                    { e.preventDefault(); go(cur - 1); }
+  });
+</script>
+</body>
+</html>
